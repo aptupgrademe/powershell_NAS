@@ -15,8 +15,8 @@ documentation.
 ## Prerequisites
 
 - Windows Server 2025, PowerShell 5.1+ run **as Administrator**.
-- Scripts `03` and `04` require the `ActiveDirectory` and `GroupPolicy` RSAT modules and
-  must be run on (or with connectivity to) a Domain Controller for `muench.home.arpa`.
+- Scripts `03`, `04` and `06` require the `ActiveDirectory` and `GroupPolicy` RSAT modules
+  and must be run on (or with connectivity to) a Domain Controller for `muench.home.arpa`.
 - No external dependencies or internet access required otherwise.
 
 ## Secrets & Password Handling
@@ -78,6 +78,7 @@ or copied through, any script in this repo.
 | 3 | [`03-New-ADHomeUsers.ps1`](03-New-ADHomeUsers.ps1) | Creates Active Directory user accounts with `PasswordNeverExpires`. |
 | 4 | [`04-New-WindowsUpdateGPO.ps1`](04-New-WindowsUpdateGPO.ps1) | Creates and links a domain GPO that schedules Windows Update installs without WSUS. |
 | 5 | [`05-Set-ServerHardeningHomelab.ps1`](05-Set-ServerHardeningHomelab.ps1) | Applies power, security and performance hardening (Spooler, LLMNR, NetBIOS, pagefile, SMB, event logs). |
+| 6 | [`06-New-DriveMappingGPO.ps1`](06-New-DriveMappingGPO.ps1) | Creates and links a domain GPO that maps network drives (Z:, Y:) at user logon. |
 
 ### 1. Storage Pool + ReFS
 
@@ -149,6 +150,28 @@ Applies, in order:
    concurrent clients.
 7. **Event log sizes** — increased (Security: 100 MB, System/Application: 50 MB); the
    20 MB default fills up too fast for meaningful retention.
+
+### 6. Drive Mapping GPO (Z:, Y:)
+
+Creates and links the `Homelab-DriveMappings` GPO, which maps network drives at user
+logon via the "Run these programs at user logon" Administrative Template policy
+(`HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Run`). This uses only
+`Set-GPRegistryValue`, the same supported mechanism as script `04` — unlike Group
+Policy Preferences "Drive Maps", it needs no unsupported SYSVOL/XML editing.
+
+```powershell
+.\06-New-DriveMappingGPO.ps1
+```
+
+Default mappings:
+
+| Drive | Target |
+|---|---|
+| `Z:` | `\\192.168.10.50\shared` |
+| `Y:` | `\\192.168.10.50\angelika` |
+
+Takes effect at the next user logon, or immediately after `gpupdate /force` followed by
+a logoff/logon. Use `gpresult /r` on a client to confirm the GPO applied.
 
 ## Benchmark Results (Storage Pool, drive `D:`)
 
